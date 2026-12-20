@@ -357,20 +357,23 @@ class Database:
         return await self._run(self._transfer_sync, from_id, to_id, to_name, amount)
 
     def _claim_daily_sync(
-        self, conn: sqlite3.Connection, user_id: str, name: str, points: int, cooldown: float
+        self, conn: sqlite3.Connection, user_id: str, name: str, points: int, cooldown: float, login: str = ""
     ) -> tuple[bool, float, int]:
         now = time.time()
         row = conn.execute("SELECT last_daily_at, points FROM viewer_stats WHERE user_id = ?", (user_id,)).fetchone()
         if row is not None and now - row[0] < cooldown:
             return False, cooldown - (now - row[0]), int(row[1])
-        balance = self._credit(conn, user_id, name, points, now)
+        balance = self._credit(conn, user_id, name, points, now, login)
         conn.execute("UPDATE viewer_stats SET last_daily_at = ? WHERE user_id = ?", (now, user_id))
         conn.commit()
         return True, 0.0, balance
 
-    async def claim_daily(self, user_id: str, name: str, points: int, cooldown_seconds: float) -> tuple[bool, float, int]:
-        """(claimed, seconds_until_next, balance)."""
-        return await self._run(self._claim_daily_sync, user_id, name, points, cooldown_seconds)
+    async def claim_daily(
+        self, user_id: str, name: str, points: int, cooldown_seconds: float, login: str = ""
+    ) -> tuple[bool, float, int]:
+        """(claimed, seconds_until_next, balance). `login` is recorded so !give/!duel
+        can find a chatter whose first action was !daily."""
+        return await self._run(self._claim_daily_sync, user_id, name, points, cooldown_seconds, login)
 
     @staticmethod
     def _claim_follow_sync(conn: sqlite3.Connection, user_id: str, name: str, points: int, login: str = "") -> bool:

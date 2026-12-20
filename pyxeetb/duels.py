@@ -52,6 +52,10 @@ class DuelManager:
         )
         return None
 
+    def clear(self) -> None:
+        """Drops every open challenge (duels were switched off)."""
+        self._pending.clear()
+
     def pending_for(self, target_id: str) -> Challenge | None:
         self._expire(target_id)
         return self._pending.get(target_id)

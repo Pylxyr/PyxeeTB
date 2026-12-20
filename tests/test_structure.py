@@ -97,20 +97,25 @@ def test_polling_fills_the_gaps_and_a_failed_lookup_keeps_the_last_answer():
 
 # -- throttle and usage ------------------------------------------------------------
 
-def test_throttle_is_per_user_and_per_channel_and_exempts_moderators():
+def test_throttle_is_per_user_with_a_channel_burst_limit_and_exempts_moderators():
     now = [0.0]
     t = CommandThrottle(clock=lambda: now[0])
     assert t.allow("points", "1")
     assert not t.allow("points", "1")  # same user again
-    assert not t.allow("points", "2")  # channel-wide 2s gap
-    now[0] = 2.5
-    assert t.allow("points", "2")  # different user once the channel gap has passed
-    assert not t.allow("points", "1")  # but user 1 is still inside its own 5s
+    # Different viewers right after each other all get an answer, up to the burst.
+    assert t.allow("points", "2") and t.allow("points", "3") and t.allow("points", "4")
+    assert not t.allow("points", "5")  # 4 answers inside 5s: the crowd waits
+    now[0] = 4.0
+    assert not t.allow("points", "1")  # user 1 is still inside its own 5s
+    assert not t.allow("points", "5")  # and the burst hasn't cleared yet
+    now[0] = 5.0
+    assert t.allow("points", "5")  # the burst window has moved on
     assert t.allow("points", "1", exempt=True)  # moderators never wait
     assert t.allow("points", "1", exempt=True)
     assert t.allow("quote", "1")  # each command has its own clock
     now[0] = 100.0
     assert t.allow("followage", "1") and not t.allow("followage", "1")
+    assert not t.allow("followage", "2")  # an API call: one per 3s channel-wide
     now[0] = 110.0
     assert not t.allow("followage", "1")  # followage's longer leash (15s)
     now[0] = 116.0
@@ -150,7 +155,7 @@ def test_global_guard_throttles_viewers_and_counts_only_commands_that_ran(tmp_pa
             mod = SimpleNamespace(chatter=_chatter("9", "Mod", moderator=True), command=cmd)
             assert await bot.global_guard(viewer) is True
             assert await bot.global_guard(viewer) is False  # spam: silently refused
-            assert await bot.global_guard(other) is False  # inside the channel-wide gap
+            assert await bot.global_guard(other) is True  # another viewer isn't blocked by Alice
             assert await bot.global_guard(mod) is True and await bot.global_guard(mod) is True
             await bot.after_invoke(viewer)
             await bot.after_invoke(mod)

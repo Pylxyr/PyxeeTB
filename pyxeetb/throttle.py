@@ -13,8 +13,9 @@ from __future__ import annotations
 
 import logging
 import time
-from collections import Counter
+from collections import Counter, deque
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from pyxeetb.cooldown import CooldownTracker
 from pyxeetb.db import Database
@@ -22,38 +23,58 @@ from pyxeetb.db import Database
 log = logging.getLogger(__name__)
 
 DEFAULT_USER_SECONDS = 5.0
-DEFAULT_GLOBAL_SECONDS = 2.0
+# Channel-wide, a command answers at most this many times per window. A burst
+# limit rather than a fixed gap: a single gap silently dropped every second viewer
+# who typed the same command within a couple of seconds of someone else, which in
+# a busy chat looks like the bot ignoring people.
+DEFAULT_BURST = 4
+DEFAULT_BURST_WINDOW_SECONDS = 5.0
+
+
+@dataclass(frozen=True, slots=True)
+class Limit:
+    user_seconds: float = DEFAULT_USER_SECONDS
+    burst: int = DEFAULT_BURST
+    burst_window_seconds: float = DEFAULT_BURST_WINDOW_SECONDS
+
+
 # Commands that cost a Twitch API call each get a longer leash (!clip keeps its own
 # cooldown, which only starts once a clip was actually made).
-OVERRIDES: dict[str, tuple[float, float]] = {
-    "followage": (15.0, 3.0),
+OVERRIDES: dict[str, Limit] = {
+    "followage": Limit(user_seconds=15.0, burst=1, burst_window_seconds=3.0),
 }
 
 
 class CommandThrottle:
     def __init__(
         self,
-        overrides: dict[str, tuple[float, float]] | None = None,
+        overrides: dict[str, Limit] | None = None,
         *,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._overrides = OVERRIDES if overrides is None else overrides
+        self._clock = clock
         self._cooldowns = CooldownTracker(clock)
+        self._recent: dict[str, deque[float]] = {}
 
     def allow(self, command: str, user_id: str, *, exempt: bool = False) -> bool:
         """True if the command may run now (and records the use); False if this
-        chatter, or the channel as a whole, used it too recently."""
+        chatter used it too recently, or the channel as a whole already used it
+        `burst` times inside the burst window."""
         if exempt:
             return True
-        user_seconds, global_seconds = self._overrides.get(command, (DEFAULT_USER_SECONDS, DEFAULT_GLOBAL_SECONDS))
-        user_key, global_key = f"{command}:{user_id}", f"{command}:*"
-        if (
-            self._cooldowns.remaining(user_key, user_seconds) > 0
-            or self._cooldowns.remaining(global_key, global_seconds) > 0
-        ):
+        limit = self._overrides.get(command, Limit())
+        user_key = f"{command}:{user_id}"
+        if self._cooldowns.remaining(user_key, limit.user_seconds) > 0:
             return False
+        now = self._clock()
+        recent = self._recent.setdefault(command, deque())
+        while recent and now - recent[0] >= limit.burst_window_seconds:
+            recent.popleft()
+        if len(recent) >= limit.burst:
+            return False
+        recent.append(now)
         self._cooldowns.mark(user_key)
-        self._cooldowns.mark(global_key)
         return True
 
 

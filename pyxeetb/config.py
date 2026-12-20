@@ -14,8 +14,6 @@ from pyxeetb.runtime import DEFAULT_REPLY_SUFFIXES
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
 
-load_dotenv(BASE_DIR / ".env")
-
 # Where !commands / !help send viewers by default: the static, built-in-commands-only
 # GitHub Pages site that .github/workflows/pages.yml rebuilds on every push to main
 # (the page lives at <base>/commands). Forks override it with TWITCH_PUBLIC_BASE_URL.
@@ -150,6 +148,9 @@ class Settings:
 
 
 def load_settings() -> Settings:
+    # Read here, not at import time: importing pyxeetb.config (tests, pages.py, tooling)
+    # must not pull a real .env into the process environment.
+    load_dotenv(BASE_DIR / ".env")
     private_dir(DATA_DIR)
 
     def _required(name: str) -> str:

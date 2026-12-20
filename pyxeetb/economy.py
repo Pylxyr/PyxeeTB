@@ -229,11 +229,11 @@ class Economy:
             return f"{text} — {format_duration(info.seconds_to_next)} to {info.next_title}."
         return f"{text} — top rank reached!"
 
-    async def daily(self, user_id: str, name: str) -> str:
+    async def daily(self, user_id: str, name: str, login: str = "") -> str:
         points = self._settings.tunables.daily_bonus_points
         if points <= 0:
             return "!daily is turned off."
-        claimed, wait, balance = await self._db.claim_daily(user_id, name, points, DAILY_COOLDOWN_SECONDS)
+        claimed, wait, balance = await self._db.claim_daily(user_id, name, points, DAILY_COOLDOWN_SECONDS, login)
         if not claimed:
             return f"{name}, you already claimed today — back in {format_duration(wait)}."
         self._note_session(user_id, name, points)

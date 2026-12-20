@@ -56,6 +56,10 @@ class TimerScheduler:
         due: list[TimerRow] = []
         for timer in timers:
             if not timer.enabled:
+                # Forget its baseline, so switching it back on waits a full
+                # interval instead of firing on the next tick.
+                self._fired_at.pop(timer.name, None)
+                self._messages_at.pop(timer.name, None)
                 continue
             if timer.name not in self._fired_at:
                 self._fired_at[timer.name] = now

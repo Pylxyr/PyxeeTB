@@ -65,6 +65,11 @@ class GamesComponent(commands.Component):
 
     @commands.command(name="accept")
     async def accept_cmd(self, ctx: commands.Context) -> None:
+        if not self._settings.toggles.duels_enabled:
+            # Switched off after the challenge went out: nothing may settle any more.
+            self._duels.clear()
+            await self._reply(ctx, "Duels are turned off.")
+            return
         tunables = self._settings.tunables
         result = await self._duels.accept(
             str(ctx.chatter.id), display_name_of(ctx.chatter), tunables.duel_challenger_win_chance_percent

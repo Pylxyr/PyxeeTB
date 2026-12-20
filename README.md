@@ -6,7 +6,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11+">
-  <img src="https://img.shields.io/badge/twitchio-3.3.2-9146FF?logo=twitch&logoColor=white" alt="TwitchIO 3.3.2">
+  <img src="https://img.shields.io/badge/twitchio-3.3.3-9146FF?logo=twitch&logoColor=white" alt="TwitchIO 3.3.3">
   <img src="https://img.shields.io/badge/platform-Linux-lightgrey" alt="Platform: Linux">
 </p>
 
@@ -120,8 +120,6 @@ mkdir -p data
 
 Run `python bot.py` directly, or adapt `deploy/pyxeetb.service` for
 your own paths/user.
-
-Upgrading an existing install? See [UPGRADING.md](UPGRADING.md).
 
 ## Configuration
 

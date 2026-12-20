@@ -62,7 +62,10 @@ class EconomyComponent(commands.Component):
 
     @commands.command(name="daily")
     async def daily_cmd(self, ctx: commands.Context) -> None:
-        await self._reply(ctx, await self._economy.daily(str(ctx.chatter.id), display_name_of(ctx.chatter)))
+        await self._reply(
+            ctx,
+            await self._economy.daily(str(ctx.chatter.id), display_name_of(ctx.chatter), getattr(ctx.chatter, "name", "") or ""),
+        )
 
     @commands.command(name="give", aliases=["pay"])
     async def give_cmd(self, ctx: commands.Context, target: str = "", amount: str = "") -> None:

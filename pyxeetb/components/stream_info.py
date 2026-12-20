@@ -120,11 +120,14 @@ class StreamInfoComponent(commands.Component):
         if remaining > 0:
             await self._reply(ctx, f"Just made one — try again in {remaining:.0f}s.")
             return
+        # Reserved before the API call so two simultaneous !clips can't both go
+        # through, and released again if no clip was made (see _release_clip).
         self._clip_cooldown.mark(_CLIP_COOLDOWN_KEY)
         self._clip_cooldown.mark(user_key)
         try:
             clip = await self._broadcaster().create_clip(token_for=str(self._broadcaster().id))
         except HTTPException as e:
+            self._release_clip(user_key)
             if e.status in (401, 403):
                 await self._reply(ctx, "Clips aren't set up for this channel yet.")
             else:
@@ -132,10 +135,16 @@ class StreamInfoComponent(commands.Component):
             log.warning("!clip failed: %s", e)
             return
         except Exception:
+            self._release_clip(user_key)
             log.warning("!clip failed (non-fatal).", exc_info=True)
             await self._reply(ctx, "Couldn't create a clip right now — is the stream live?")
             return
         await self._reply(ctx, f"Clip created: https://clips.twitch.tv/{clip.id}")
+
+    def _release_clip(self, user_key: str) -> None:
+        """A failed clip (offline, Twitch error) doesn't cost anyone their cooldown."""
+        self._clip_cooldown.clear(_CLIP_COOLDOWN_KEY)
+        self._clip_cooldown.clear(user_key)
 
     @commands.is_moderator()
     @commands.command(name="poll")

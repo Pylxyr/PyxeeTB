@@ -97,7 +97,11 @@ async def _push_ws(
                 {incoming, changed}, timeout=_WS_HEARTBEAT_SECONDS, return_when=asyncio.FIRST_COMPLETED
             )
             if incoming in done:
-                if incoming.result().type in closing:
+                try:
+                    message = incoming.result()
+                except Exception:
+                    break  # the socket failed while reading: the client is gone
+                if message.type in closing:
                     break
                 incoming = asyncio.ensure_future(ws.receive())  # ignore whatever the client said
             if changed in done:

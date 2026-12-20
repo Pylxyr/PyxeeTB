@@ -553,9 +553,13 @@ class TwitchChatBot(commands.Bot):
                 parts = content[len(self.prefix) :].split(maxsplit=1)
                 if parts:
                     token = parts[0].lower()
-                    with contextlib.suppress(Exception):
+                    try:
                         if not await self._try_custom_command(ctx, token):
                             await self._try_counter_command(ctx, token)
+                    except Exception:
+                        # Still silent in chat (another bot may own this name), but never
+                        # invisible: a database failure here used to vanish without a trace.
+                        log.exception("Custom command / counter %r failed.", token)
             return
         if isinstance(exc, commands.GuardFailure):
             # Stay quiet: replying to every non-mod who tries a mod command is
